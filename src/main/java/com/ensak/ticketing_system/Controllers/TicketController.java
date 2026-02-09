@@ -1,5 +1,6 @@
 package com.ensak.ticketing_system.Controllers;
 
+import com.ensak.ticketing_system.DTO.TicketDTO;
 import com.ensak.ticketing_system.Entities.Ticket;
 import com.ensak.ticketing_system.Services.TicketService;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -15,34 +16,32 @@ public class TicketController {
     TicketService ticketService;
 
     @GetMapping("/all")
-    public List<Ticket> getTickets(){
+    public List<TicketDTO> getTickets(){
     return ticketService.getTicketList();
     }
 
     @GetMapping("/{ticketId}")
-    public Ticket getTicketId(@PathVariable Long ticketId) {
-    return ticketService.getTicketById(ticketId);
+    public TicketDTO getTicketId(@PathVariable Long ticketId) {
+
+        return ticketService.getTicketById(ticketId);
     }
 
     @PostMapping ("/add-ticket")
-    public Ticket AddTicket(@RequestBody Ticket ticket){
+    public TicketDTO AddTicket(@RequestBody TicketDTO  ticketDto ){
 
-    return ticketService.addTicket(ticket);
+    return ticketService.addTicket(ticketDto);
 
     }
 
     @PutMapping("/update-ticket/{ticketId}")
-    public Ticket UpdateTicket(@PathVariable Long ticketId , @RequestBody Ticket ticket){
-        return ticketService.UpdateTicket(ticketId, ticket);
+    public TicketDTO UpdateTicket(@PathVariable Long ticketId , @RequestBody TicketDTO ticketDto){
+        return ticketService.updateTicket(ticketId, ticketDto);
     }
 
 
     @DeleteMapping("/{ticketId}")
-    public ResponseEntity<Void> DeleteTicket(@PathVariable Long ticketId){
-
-        ticketService.DeleteTicketById(ticketId);
-        return ResponseEntity.noContent().build();
+    public void delete(@PathVariable Long ticketId) {
+        ticketService.deleteTicketById(ticketId);
     }
-
 
 }
