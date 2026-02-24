@@ -1,7 +1,5 @@
 package com.ensak.ticketing_system.DTO;
-
 import com.ensak.ticketing_system.Entities.Role;
-import com.fasterxml.jackson.annotation.JsonProperty;
 
 import java.util.Date;
 
@@ -16,6 +14,11 @@ public class UserDTO {
 
     private Role role;
     private boolean disponible;
+    //DTO has the ID
+    //Entity has the relationship
+
+    private Long organisationId;
+
 
     public Long getId() {
         return id;
@@ -72,4 +75,13 @@ public class UserDTO {
     public void setDisponible(boolean disponible) {
         this.disponible = disponible;
     }
+
+    public Long getOrganisationId() {
+        return organisationId;
+    }
+
+    public void setOrganisationId(Long organisationId) {
+        this.organisationId = organisationId;
+    }
 }
+

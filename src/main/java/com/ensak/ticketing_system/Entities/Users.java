@@ -22,12 +22,16 @@ public abstract class Users {
     @Column(nullable = false)
     private Role role;
 
+    @ManyToOne
+    @JoinColumn(name = "organisationId", nullable = false)
+    private Organisation organisation;
+
 
     public Users() {
     }
 
 
-    public Users(Long id, String nom, String prenom, String email, String password, Date dateCreation, Role role) {
+    public Users(Long id, String nom, String prenom, String email, String password, Date dateCreation, Role role, Organisation organisation) {
         this.id = id;
         this.nom = nom;
         this.prenom = prenom;
@@ -35,6 +39,7 @@ public abstract class Users {
         this.password = password;
         this.dateCreation = dateCreation;
         this.role = role;
+        this.organisation = organisation;
     }
 
     public Long getId() {
@@ -92,5 +97,13 @@ public abstract class Users {
     public void setRole(Role role) {
 
         this.role = role;
+    }
+
+    public Organisation getOrganisation() {
+        return organisation;
+    }
+
+    public void setOrganisation(Organisation organisation) {
+        this.organisation = organisation;
     }
 }

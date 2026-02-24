@@ -5,7 +5,6 @@ import com.ensak.ticketing_system.Entities.Ticket;
 import com.ensak.ticketing_system.Repositories.TicketRepository;
 import com.ensak.ticketing_system.Services.Interfaces.ITicketService;
 import jakarta.persistence.EntityNotFoundException;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
 import java.util.Date;
