@@ -2,7 +2,9 @@ package com.ensak.ticketing_system.Entities;
 
 import jakarta.persistence.*;
 
+import java.util.ArrayList;
 import java.util.Date;
+import java.util.List;
 
 
 @Entity
@@ -21,6 +23,9 @@ public class Ticket {
     private Priorite priorite;
     private Date dateCreation;
     private Date dateMiseAJour;
+//fetch lazy means “Hibernate will NOT load pieces jointes unless I explicitly ask for them.”
+    @OneToMany(mappedBy = "ticket", cascade = CascadeType.PERSIST, orphanRemoval = true, fetch = FetchType.LAZY)
+    private List<PieceJointe> piecesJointes = new ArrayList<>();
 
 
     public Ticket() {
@@ -94,6 +99,14 @@ public class Ticket {
 
     public void setDateMiseAJour(Date dateMiseAJour) {
         this.dateMiseAJour = dateMiseAJour;
+    }
+
+    public List<PieceJointe> getPiecesJointes() {
+        return piecesJointes;
+    }
+
+    public void setPiecesJointes(List<PieceJointe> piecesJointes) {
+        this.piecesJointes = piecesJointes;
     }
 }
 

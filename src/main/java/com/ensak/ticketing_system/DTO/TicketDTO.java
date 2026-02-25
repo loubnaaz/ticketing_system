@@ -3,6 +3,7 @@ package com.ensak.ticketing_system.DTO;
 import com.ensak.ticketing_system.Entities.Priorite;
 import com.ensak.ticketing_system.Entities.Statut;
 import java.util.Date;
+import java.util.List;
 
 public class TicketDTO {
 
@@ -13,6 +14,7 @@ public class TicketDTO {
     private Priorite priorite;
     private Date dateCreation;
     private Date dateMiseAJour;
+    private List<PieceJointeDTO> piecesJointes;
 
 
     public Long getTicketId() {
@@ -69,5 +71,13 @@ public class TicketDTO {
 
     public void setDateMiseAJour(Date dateMiseAJour) {
         this.dateMiseAJour = dateMiseAJour;
+    }
+
+    public List<PieceJointeDTO> getPiecesJointes() {
+        return piecesJointes;
+    }
+
+    public void setPiecesJointes(List<PieceJointeDTO> piecesJointes) {
+        this.piecesJointes = piecesJointes;
     }
 }
