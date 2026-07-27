@@ -1,17 +1,33 @@
 package com.ensak.ticketing_system.Services.Interfaces;
 
-import com.ensak.ticketing_system.DTO.TicketDTO;
-import com.ensak.ticketing_system.DTO.UserDTO;
+
+import com.ensak.ticketing_system.DTO.requests.user.UserRequestDTO;
+import com.ensak.ticketing_system.DTO.responses.user.UserResponseDTO;
+import com.ensak.ticketing_system.Entities.Users;
 
 import java.util.List;
 
 public interface IUserService {
 
-    UserDTO addUser(UserDTO dto);
-    UserDTO getUserById(Long id);
-    List<UserDTO> getUserList();
+    //performing fonctionnalities to database (use request)
+
+    UserResponseDTO addUser(UserRequestDTO dto);
+
+    //void updateUser(UserRequestDTO userRequestDTO);
+
+    void updateUser(Long id, UserRequestDTO userRequestDTO);
+
     void deleteUserById(Long id);
-    UserDTO updateUser(Long id, UserDTO dto);
 
+    //querying the database (use response)
+    List<UserResponseDTO> getUserList();
+    UserResponseDTO getUserById(Long id);
 
+    List<UserResponseDTO> getActiveUsers();
+
+    List<UserResponseDTO> getInactiveUsers();
+
+    void deactivateUser(Long id);
+
+    void activateUser(Long id);
 }

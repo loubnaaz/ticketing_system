@@ -1,7 +1,12 @@
 package com.ensak.ticketing_system.Entities;
 
 import jakarta.persistence.*;
+import lombok.Getter;
+import lombok.Setter;
+
 @Entity
+@Getter
+@Setter
 public class PieceJointe {
 
     @Id
@@ -14,76 +19,27 @@ public class PieceJointe {
     private Long taille;
     private String url;
 
-    @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "ticketId", nullable = false)
+    @ManyToOne
+    @JoinColumn(name="response_id")
+    private TicketResponse response;
+
+    @ManyToOne
+    @JoinColumn(name="ticket_id")
     private Ticket ticket;
+
 
     public PieceJointe() {
     }
 
-    public PieceJointe(Long pjId, String nomOriginal, String nomStocke, String typeFichier, Long taille, String url, Ticket ticket) {
+    public PieceJointe(Long pjId, String nomOriginal, String nomStocke, String typeFichier, Long taille, String url) {
         this.pjId = pjId;
         this.nomOriginal = nomOriginal;
         this.nomStocke = nomStocke;
         this.typeFichier = typeFichier;
         this.taille = taille;
         this.url = url;
-        this.ticket = ticket;
+
     }
 
-    public Long getPjId() {
-        return pjId;
-    }
 
-    public void setPjId(Long pjId) {
-        this.pjId = pjId;
-    }
-
-    public String getNomOriginal() {
-        return nomOriginal;
-    }
-
-    public void setNomOriginal(String nomOriginal) {
-        this.nomOriginal = nomOriginal;
-    }
-
-    public String getNomStocke() {
-        return nomStocke;
-    }
-
-    public void setNomStocke(String nomStocke) {
-        this.nomStocke = nomStocke;
-    }
-
-    public String getTypeFichier() {
-        return typeFichier;
-    }
-
-    public void setTypeFichier(String typeFichier) {
-        this.typeFichier = typeFichier;
-    }
-
-    public Long getTaille() {
-        return taille;
-    }
-
-    public void setTaille(Long taille) {
-        this.taille = taille;
-    }
-
-    public String getUrl() {
-        return url;
-    }
-
-    public void setUrl(String url) {
-        this.url = url;
-    }
-
-    public Ticket getTicket() {
-        return ticket;
-    }
-
-    public void setTicket(Ticket ticket) {
-        this.ticket = ticket;
-    }
 }

@@ -1,96 +1,282 @@
 package com.ensak.ticketing_system.Services;
 
-import com.ensak.ticketing_system.DTO.PieceJointeDTO;
-import com.ensak.ticketing_system.DTO.TicketDTO;
-import com.ensak.ticketing_system.Entities.PieceJointe;
-import com.ensak.ticketing_system.Entities.Ticket;
+import com.ensak.ticketing_system.DTO.requests.ticket.TicketRequestDto;
+import com.ensak.ticketing_system.DTO.requests.ticket.UpdateTicketStatusDto;
+import com.ensak.ticketing_system.DTO.responses.PieceJointe.PieceJointeResponseDTO;
+import com.ensak.ticketing_system.DTO.responses.ticket.TicketResponseDto;
+import com.ensak.ticketing_system.Entities.*;
+import com.ensak.ticketing_system.Repositories.OrganisationRepository;
 import com.ensak.ticketing_system.Repositories.PieceJointeRepository;
 import com.ensak.ticketing_system.Repositories.TicketRepository;
+import com.ensak.ticketing_system.Repositories.UserRepository;
 import com.ensak.ticketing_system.Services.Interfaces.ITicketService;
 import jakarta.persistence.EntityNotFoundException;
+import lombok.RequiredArgsConstructor;
+import org.modelmapper.ModelMapper;
+import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.web.multipart.MultipartFile;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.context.SecurityContextHolder;
 
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.nio.file.StandardCopyOption;
-import java.util.Date;
 import java.util.List;
 import java.util.UUID;
 
 @Service
+@RequiredArgsConstructor
 public class TicketService implements ITicketService {
-
+    private final ModelMapper mapper;
     private final TicketRepository ticketRepository;
-    private final PieceJointeRepository pieceJointeRepository;
-
-    public TicketService(TicketRepository ticketRepository, PieceJointeRepository pieceJointeRepository)
-    {
-        this.ticketRepository = ticketRepository;
-        this.pieceJointeRepository = pieceJointeRepository;
-
-    }
-
+    private final NotificationService notificationService;
+    private final UserRepository usersRepository;
+    private final PieceJointeService pieceJointeService;
+    private final OrganisationRepository organisationRepository;
 
     @Override
-    public List<TicketDTO> getTicketList() {
-        return ticketRepository.findAll()
+    public List<TicketResponseDto> getTicketList() {
+
+        return ticketRepository.findAllOrdered()
                 .stream()
-                .map(this::mapToDTO)
+                .map(this::mapToDto)
+                .toList();
+    }
+    @Override
+    public List<TicketResponseDto> getOrganisationTickets() {
+
+        Authentication authentication =
+                SecurityContextHolder
+                        .getContext()
+                        .getAuthentication();
+
+        String email = authentication.getName();
+
+        Users currentUser = usersRepository
+                .findByEmail(email)
+                .orElseThrow(() ->
+                        new RuntimeException("Utilisateur introuvable"));
+
+        Long organisationId =
+                currentUser.getOrganisation()
+                        .getOrganisationId();
+
+        List<Ticket> tickets =
+                ticketRepository
+                        .findByOrganisationOrganisationId(
+                                organisationId,
+                                Sort.by(
+                                        Sort.Direction.DESC,
+                                        "dateCreation"
+                                )
+                        );
+
+        return tickets.stream()
+                .map(ticket ->
+                        mapper.map(
+                                ticket,
+                                TicketResponseDto.class
+                        ))
+                .toList();
+    }
+
+    @Override
+    public List<TicketResponseDto> getMyTickets() {
+
+        Authentication authentication =
+                SecurityContextHolder
+                        .getContext()
+                        .getAuthentication();
+
+        String email = authentication.getName();
+
+        Users currentUser =
+                usersRepository.findByEmail(email)
+                        .orElseThrow();
+
+
+        List<Ticket> tickets =
+                ticketRepository.findByDemandeurId(
+                        currentUser.getId(),
+                        Sort.by(
+                                Sort.Direction.DESC,
+                                "dateCreation"
+                        )
+                );
+        return tickets.stream()
+                .map(ticket ->
+                        mapper.map(
+                                ticket,
+                                TicketResponseDto.class
+                        )
+                )
                 .toList();
     }
 
 
     @Override
-    public TicketDTO getTicketById(Long ticketId) {
+    public TicketResponseDto getTicketById(Long ticketId) {
+
         Ticket ticket = ticketRepository.findById(ticketId)
-                .orElseThrow(() -> new EntityNotFoundException("Ticket not found"));
-        return mapToDTO(ticket);
+                .orElseThrow(() -> new RuntimeException("Ticket not found"));
+
+        return mapToDto(ticket);
     }
 
     @Override
-    public TicketDTO addTicket(TicketDTO dto) {
-        Ticket ticket = mapToEntity(dto);
-        ticket.setDateCreation(new Date());
-        ticket.setDateMiseAJour(new Date());
+    public TicketResponseDto addTicket(
+            TicketRequestDto ticketRequest ){
 
-        Ticket saved = ticketRepository.save(ticket);
-        return mapToDTO(saved);
+        Authentication auth =
+                SecurityContextHolder
+                        .getContext()
+                        .getAuthentication();
+
+        String email = auth.getName();
+
+        Users demandeur =
+                usersRepository.findByEmail(email)
+                        .orElseThrow(() ->
+                                new RuntimeException(
+                                        "User not found"));
+
+        Ticket ticket =
+                mapper.map(ticketRequest, Ticket.class);
+
+        ticket.setStatut(Statut.ASSIGNED);
+
+        ticket.setDemandeur(demandeur);
+
+        ticket.setOrganisation(
+                demandeur.getOrganisation());
+
+        Users selectedAgent =
+                findAvailableAgent();
+
+        ticket.setAgent(selectedAgent);
+
+        Ticket saved =
+                ticketRepository.save(ticket);
+/*
+        for (MultipartFile file : files) {
+
+            pieceJointeService.addPieceJointeToTicket(
+                    saved.getTicketId(),
+                    file
+            );
+        }*/
+
+        saved = ticketRepository.findById(saved.getTicketId())
+                .orElseThrow();
+        notificationService.notifyTicketCreated(ticket);
+        notificationService.notifyTicketAssigned(ticket);
+        return mapToDto(saved);
+    }
+
+//Trouver l'agent qui a le moins de tickets.
+    private Users findAvailableAgent() {
+
+        List<Users> agents =
+                usersRepository.findByRoleAndAvailableTrue(Role.AGENT);
+
+        Users selectedAgent = null;
+
+        long minTickets = Long.MAX_VALUE;
+
+        for (Users agent : agents) {
+
+            long activeTickets =
+                    ticketRepository.countByAgentAndStatutNot(
+                            agent,
+                            Statut.RESOLU);
+
+            System.out.println(
+                    agent.getFirstName()
+                            + " -> "
+                            + activeTickets
+            );
+
+            if (activeTickets < 10 &&
+                    activeTickets < minTickets) {
+
+                minTickets = activeTickets;
+                selectedAgent = agent;
+            }
+        }
+
+        return selectedAgent;
     }
 
     @Override
-    public TicketDTO updateTicket(Long ticketId, TicketDTO dto) {
+    public void updateTicket(Long ticketId, UpdateTicketStatusDto updateTicketStatusDto) {
+
         Ticket ticket = ticketRepository.findById(ticketId)
-                .orElseThrow(() -> new EntityNotFoundException("Ticket not found"));
+                .orElseThrow(() -> new RuntimeException("Ticket not found"));
+        ticket.setStatut(updateTicketStatusDto.getStatut());
 
-        ticket.setStatut(dto.getStatut());
-        ticket.setDateMiseAJour(new Date());
+      /*  // simple fields with mapper
+        mapper.map(ticketRequest, ticket);
 
-        return mapToDTO(ticketRepository.save(ticket));
+        // relations manually
+
+        if(ticketRequest.getDemandeurId() != null){
+
+            Users demandeur = usersRepository.findById(ticketRequest.getDemandeurId())
+                    .orElseThrow(() -> new RuntimeException("Demandeur not found"));
+
+            ticket.setDemandeur(demandeur);
+        }
+
+        if(ticketRequest.getAgentId() != null){
+
+            Users agent = usersRepository.findById(ticketRequest.getAgentId())
+                    .orElseThrow(() -> new RuntimeException("Agent not found"));
+
+            ticket.setAgent(agent);
+        }
+
+        if(ticketRequest.getOrganisationId() != null){
+
+            Organisation organisation = organisationRepository
+                    .findById(ticketRequest.getOrganisationId())
+                    .orElseThrow(() -> new RuntimeException("Organisation not found"));
+
+            ticket.setOrganisation(organisation);
+        }*/
+
+        ticketRepository.save(ticket);
     }
+
     @Override
     public void deleteTicketById(Long ticketId) {
-        ticketRepository.deleteById(ticketId);
+
+        Ticket ticket = ticketRepository.findById(ticketId)
+                .orElseThrow(() -> new RuntimeException("Ticket not found"));
+
+        ticketRepository.delete(ticket);
     }
 
+    private TicketResponseDto mapToDto(Ticket ticket) {
 
-    private TicketDTO mapToDTO(Ticket ticket) {
-        TicketDTO dto = new TicketDTO();
-        dto.setTicketId(ticket.getTicketId());
-        dto.setSujet(ticket.getSujet());
-        dto.setDescription(ticket.getDescription());
-        dto.setStatut(ticket.getStatut());
-        dto.setPriorite(ticket.getPriorite());
-        dto.setDateCreation(ticket.getDateCreation());
-        dto.setDateMiseAJour(ticket.getDateMiseAJour());
+        TicketResponseDto dto = mapper.map(ticket, TicketResponseDto.class);
+
+     /*   // map pieces manually
+        List<PieceJointeResponseDTO> pieces = ticket.getPiecesJointes()
+                .stream()
+                .map(p -> mapper.map(p, PieceJointeResponseDTO.class))
+                .toList();
+
+        dto.setPiecesJointes(pieces);
+*/
         if (ticket.getPiecesJointes() != null) {
-            List<PieceJointeDTO> pjDtos = ticket.getPiecesJointes()
+            List<PieceJointeResponseDTO> pjDtos = ticket.getPiecesJointes()
                     .stream()
                     .map(pj -> {
-                        PieceJointeDTO pjDto = new PieceJointeDTO();
-                        pjDto.setPjId(pj.getPjId());
+                        PieceJointeResponseDTO pjDto = new PieceJointeResponseDTO();
+                        //pjDto.setPjId(pj.getPjId());
                         pjDto.setNomOriginal(pj.getNomOriginal());
                         pjDto.setNomStocke(pj.getNomStocke());
                         pjDto.setTypeFichier(pj.getTypeFichier());
@@ -101,51 +287,22 @@ public class TicketService implements ITicketService {
                     .toList();
             dto.setPiecesJointes(pjDtos);
         }
-        return dto;
-    }
-
-    private Ticket mapToEntity(TicketDTO dto) {
-        Ticket ticket = new Ticket();
-        ticket.setSujet(dto.getSujet());
-        ticket.setDescription(dto.getDescription());
-        ticket.setStatut(dto.getStatut());
-        ticket.setPriorite(dto.getPriorite());
-        return ticket;
-    }
-
-
-    @Override
-    public void addPieceJointe(Long ticketId, MultipartFile file) throws IOException {
-
-        Ticket ticket = ticketRepository.findById(ticketId)
-                .orElseThrow(() -> new EntityNotFoundException("Ticket not found"));
-
-        // Max 5 PJ rule
-        if (ticket.getPiecesJointes().size() >= 5) {
-            throw new IllegalStateException("Maximum 5 pièces jointes autorisées");
+        // relations fix (IMPORTANT BUG in your code: overwritten fields)
+        if (ticket.getDemandeur() != null) {
+            dto.setDemandeurId(ticket.getDemandeur().getId());
+            dto.setDemandeurNom(ticket.getDemandeur().getFirstName() + " " + ticket.getDemandeur().getLastName());
         }
 
-        // Folder per ticket
-        Path ticketDir = Paths.get("uploads/tickets/" + ticketId);
-        Files.createDirectories(ticketDir);
+        if (ticket.getAgent() != null) {
+            dto.setAgentId(ticket.getAgent().getId());
+            dto.setAgentNom(ticket.getAgent().getFirstName() + " " + ticket.getAgent().getLastName());
+        }
 
-        // Unique file name
-        String storedName = UUID.randomUUID() + "_" + file.getOriginalFilename();
-        Path filePath = ticketDir.resolve(storedName);
+        if (ticket.getOrganisation() != null) {
+            dto.setOrganisationId(ticket.getOrganisation().getOrganisationId());
+            dto.setOrganisationNom(ticket.getOrganisation().getNom());
+        }
 
-        // Save file
-        Files.copy(file.getInputStream(), filePath, StandardCopyOption.REPLACE_EXISTING);
-
-        // Save metadata
-        PieceJointe pj = new PieceJointe();
-        pj.setNomOriginal(file.getOriginalFilename());
-        pj.setNomStocke(storedName);
-        pj.setTypeFichier(file.getContentType());
-        pj.setTaille(file.getSize());
-        pj.setUrl("/api/pieces-jointes/" + storedName);
-        pj.setTicket(ticket);
-
-        pieceJointeRepository.save(pj);
+        return dto;
     }
-
 }

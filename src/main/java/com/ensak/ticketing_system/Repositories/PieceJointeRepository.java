@@ -4,5 +4,5 @@ import com.ensak.ticketing_system.Entities.PieceJointe;
 import org.springframework.data.jpa.repository.JpaRepository;
 
 public interface PieceJointeRepository extends JpaRepository<PieceJointe, Long> {
-    long countByTicket_TicketId(Long ticketId);
+    long countByResponseResponseId(Long responseId);
 }

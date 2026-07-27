@@ -2,21 +2,45 @@ package com.ensak.ticketing_system.Entities;
 
 
 import jakarta.persistence.*;
+import lombok.Getter;
+import lombok.Setter;
+import org.hibernate.annotations.CreationTimestamp;
+import org.hibernate.annotations.UpdateTimestamp;
+import org.springframework.security.core.GrantedAuthority;
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
+import org.springframework.security.core.userdetails.UserDetails;
 
+import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.Collection;
 import java.util.Date;
+import java.util.List;
+
 
 @Entity
-@Inheritance(strategy = InheritanceType.JOINED)
-public abstract class Users {
+@Table(name = "users")
+@Getter
+@Setter
+public class Users implements UserDetails {
 
     @Id
-    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    @GeneratedValue(strategy = GenerationType.AUTO)
     private Long id;
-    private String nom;
-    private String prenom;
+    @Column(unique = true)
+    private String username;
+    @Column(unique = true, nullable = false)
     private String email;
+    @Column(nullable = false)
     private String password;
-    private Date dateCreation;
+    private String lastName;
+    private String firstName;
+    private Boolean available;
+    @CreationTimestamp
+    @Column(updatable = false)
+    private Date creationDate;
+
+    @UpdateTimestamp
+    private Date dateMiseAJour;
 
     @Enumerated(EnumType.STRING)
     @Column(nullable = false)
@@ -26,84 +50,88 @@ public abstract class Users {
     @JoinColumn(name = "organisationId", nullable = false)
     private Organisation organisation;
 
+    // ===== TICKETS CREES =====
+    @OneToMany(mappedBy = "demandeur")
+    private List<Ticket> createdTickets = new ArrayList<>();
 
-    public Users() {
-    }
+    // ===== TICKETS ASSIGNES =====
+    @OneToMany(mappedBy = "agent")
+    private List<Ticket> assignedTickets = new ArrayList<>();
 
 
-    public Users(Long id, String nom, String prenom, String email, String password, Date dateCreation, Role role, Organisation organisation) {
-        this.id = id;
-        this.nom = nom;
-        this.prenom = prenom;
+
+    @Column(name = "verification_code")
+    private String verificationCode;
+    @Column(name = "verification_expiration")
+    private LocalDateTime verificationCodeExpiresAt;
+
+    @Column(nullable = false)
+    private boolean enabled;
+
+    @Column(nullable = false)
+    private boolean active = true;
+
+
+    //constructor for creating an unverified user
+    public Users(String username, String email,String password
+    ) {
+        this.username = username;
         this.email = email;
         this.password = password;
-        this.dateCreation = dateCreation;
+    }
+    //default constructor
+    public Users(){
+    }
+
+    public Users(String username, String email, String lastName, String firstName, Date creationDate,Date dateMiseAJour, Role role, Organisation organisation,Boolean available) {
+        this.username = username;
+        this.email = email;
+        this.lastName = lastName;
+        this.firstName = firstName;
+        this.creationDate = creationDate;
+        this.dateMiseAJour = dateMiseAJour;
         this.role = role;
         this.organisation = organisation;
+        this.available = available;
+
     }
 
-    public Long getId() {
-        return id;
+    @Override
+    public Collection<? extends GrantedAuthority> getAuthorities() {
+
+        return List.of(
+
+                new SimpleGrantedAuthority(
+
+                        "ROLE_" + role.name()
+                )
+        );
     }
 
-    public void setId(Long id) {
-        this.id = id;
-    }
-
-    public String getNom() {
-        return nom;
-    }
-
-    public void setNom(String nom) {
-        this.nom = nom;
-    }
-
-    public String getPrenom() {
-        return prenom;
-    }
-
-    public void setPrenom(String prenom) {
-        this.prenom = prenom;
-    }
-
-    public String getEmail() {
+    public String getUsername() {
         return email;
     }
 
-    public void setEmail(String email) {
-        this.email = email;
+    @Override
+    public boolean isAccountNonExpired() {
+        return true;
     }
 
-    public String getPassword() {
-        return password;
+    @Override
+    public boolean isAccountNonLocked() {
+        return true;
     }
 
-    public void setPassword(String password) {
-        this.password = password;
+    @Override
+    public boolean isCredentialsNonExpired() {
+        return true;
     }
 
-    public Date getDateCreation() {
-        return dateCreation;
+    //enabled means verified
+    @Override
+    public boolean isEnabled() {
+        return enabled;
     }
 
-    public void setDateCreation(Date dateCreation) {
-        this.dateCreation = dateCreation;
-    }
 
-    public Role getRole() {
-        return role;
-    }
-
-    public void setRole(Role role) {
-
-        this.role = role;
-    }
-
-    public Organisation getOrganisation() {
-        return organisation;
-    }
-
-    public void setOrganisation(Organisation organisation) {
-        this.organisation = organisation;
-    }
 }

@@ -1,6 +1,7 @@
 package com.ensak.ticketing_system.Services;
 
-import com.ensak.ticketing_system.DTO.OrganisationDTO;
+import com.ensak.ticketing_system.DTO.requests.Organisation.OrganisationRequestDTO;
+import com.ensak.ticketing_system.DTO.responses.Organisation.OrganisationResponseDTO;
 import com.ensak.ticketing_system.Entities.Organisation;
 import com.ensak.ticketing_system.Entities.Users;
 import com.ensak.ticketing_system.Repositories.OrganisationRepository;
@@ -8,51 +9,83 @@ import com.ensak.ticketing_system.Services.Interfaces.IOrganisationService;
 import com.ensak.ticketing_system.exception.OrganisationHasUsersException;
 import jakarta.persistence.EntityNotFoundException;
 import jakarta.transaction.Transactional;
+import lombok.RequiredArgsConstructor;
+import org.modelmapper.ModelMapper;
+import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import java.util.List;
 
 @Service
+@RequiredArgsConstructor
+
 public class OrganisationService implements IOrganisationService{
+    private final ModelMapper mapper;
     private final OrganisationRepository Orgarepo;
-    public OrganisationService(OrganisationRepository Orgarepo) {
-        this.Orgarepo = Orgarepo;
-    }
+
 
     @Override
-    public List<OrganisationDTO> getOrganisationList() {
-        return Orgarepo.findAll()
+    public List< OrganisationResponseDTO > getOrganisationList() {
+        // get the list of user entities from the db
+        List<Organisation> organisations = Orgarepo.findAll(Sort.by(
+                        Sort.Direction.DESC,
+                        "creationDate"
+                )
+        );
+       // System.out.println("organisations from DB: " + organisations);
+
+        // convert  user entity to OrganisationResponse object
+        List<OrganisationResponseDTO> organisationsResponse = organisations
+                //stream all Organisations
                 .stream()
-                .map(this::mapToDTO)
+                //map from Organisation to OrganisationResponseDTO.class
+                .map(organisation->mapper.map(organisation, OrganisationResponseDTO.class))
                 .toList();
+
+        return organisationsResponse;
     }
 
     @Override
-    public OrganisationDTO getOrganisationById(Long organisationId) {
-        Organisation organisation = Orgarepo.findById(organisationId)
-                .orElseThrow(() -> new EntityNotFoundException("organisation not found"));
-        return mapToDTO(organisation);
+        public OrganisationResponseDTO
+        getOrganisationById(Long organisationId) {
+        // get the list of user entities from the db
+            Organisation organisation =
+                    Orgarepo.findById(organisationId)
+                            .orElseThrow(() ->
+                                    new RuntimeException( "Organisation not found with id: " + organisationId
+                                    )
+                            );
+
+            return mapper.map(
+                    organisation,
+                    OrganisationResponseDTO.class
+            );
+        }
+
+    @Override
+
+    public void addOrganisation(OrganisationRequestDTO organisationRequestDTO) {
+        Organisation organisation = mapper.map(organisationRequestDTO, Organisation.class);
+        Orgarepo.save(organisation);
     }
 
     @Override
-    public OrganisationDTO addOrganisation(OrganisationDTO organisationDTO) {
+    public void updateOrganisation(
+            Long organisationId,
+            OrganisationRequestDTO dto
+    ) {
 
-        Organisation organisation = mapToEntity(organisationDTO);
-        organisation.setNom(organisationDTO.getNom());
+        Organisation organisation =
+                Orgarepo.findById(organisationId)
+                        .orElseThrow(() ->
+                                new RuntimeException("Organisation not found")
+                        );
 
-        Organisation saved = Orgarepo.save(organisation);
-        return mapToDTO(saved);
+        mapper.map(dto, organisation);
+
+        Orgarepo.save(organisation);
     }
 
-    @Override
-    public OrganisationDTO updateOrganisation(Long organisationId, OrganisationDTO organisationDTO)  {
-        Organisation organisation = Orgarepo.findById(organisationId)
-                .orElseThrow(() -> new EntityNotFoundException("organisation is not found"));
-
-        organisation.setNom(organisationDTO.getNom());
-        return mapToDTO(Orgarepo.save(organisation));
-    }
-
-    @Override
+  /*  @Override
     public void deleteOrganisationById(Long organisationId)  {
 
         Organisation org = Orgarepo.findById(organisationId)
@@ -66,20 +99,76 @@ public class OrganisationService implements IOrganisationService{
 
         Orgarepo.delete(org);
     }
+*/
 
-    private OrganisationDTO mapToDTO(Organisation organisation) {
-        OrganisationDTO dto = new OrganisationDTO();
-        dto.setOrganisationId(organisation.getOrganisationId());
-        dto.setNom(organisation.getNom());
-        return dto;
+    @Override
+    public List<Organisation> getActiveOrganisations() {
+
+        return Orgarepo.findByActiveTrue(Sort.by(
+                Sort.Direction.DESC,
+                "creationDate"
+        ));
+    }
+    @Override
+    public List<Organisation> getInactiveOrganisations() {
+        return Orgarepo.findByActiveFalse(Sort.by(
+                Sort.Direction.DESC,
+                "creationDate"
+        ));
     }
 
-    private Organisation mapToEntity(OrganisationDTO dto) {
-        Organisation organisation = new Organisation();
-        organisation.setNom(dto.getNom());
-        return organisation;
+    @Override
+    public void deactivateOrganisation(Long organisationId) {
+
+        Organisation org = Orgarepo.findById(organisationId)
+                .orElseThrow(() ->
+                        new EntityNotFoundException("Organisation introuvable"));
+
+        org.setActive(false);
+
+        Orgarepo.save(org);
     }
+    @Override
+    public void activateOrganisation(Long organisationId) {
+
+        Organisation org = Orgarepo.findById(organisationId)
+                .orElseThrow(() ->
+                        new EntityNotFoundException("Organisation introuvable"));
+
+        org.setActive(true);
+
+        Orgarepo.save(org);
+    }
+    @Override
     @Transactional
+    public void reassignAndDelete(Long organisationId, Long targetOrgId) {
+
+        Organisation org = Orgarepo.findById(organisationId)
+                .orElseThrow(() -> new EntityNotFoundException("Organisation introuvable"));
+
+        Organisation target = Orgarepo.findById(targetOrgId)
+                .orElseThrow(() -> new EntityNotFoundException("Organisation cible introuvable"));
+
+        // move users
+        for (Users user : org.getUsers()) {
+            user.setOrganisation(target);
+        }
+
+        org.getUsers().clear();
+
+        Orgarepo.delete(org);
+    }
+    @Override
+    public boolean hasUsers(Long organisationId) {
+
+        Organisation org = Orgarepo.findById(organisationId)
+                .orElseThrow(() -> new EntityNotFoundException("Organisation introuvable"));
+
+        return !org.getUsers().isEmpty();
+    }
+}
+
+  /*  @Transactional
     public void reassignUsers(Long fromId, Long toId) {
 
         if (fromId.equals(toId)) {
@@ -100,5 +189,5 @@ public class OrganisationService implements IOrganisationService{
             user.setOrganisation(target);
         }
 
-}
-}
+}*/
+

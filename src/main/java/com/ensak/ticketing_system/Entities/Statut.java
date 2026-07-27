@@ -1,7 +1,7 @@
 package com.ensak.ticketing_system.Entities;
 
 public enum Statut {
-    OUVERT,
+    ASSIGNED,
     EN_COURS,
     RESOLU
 }
